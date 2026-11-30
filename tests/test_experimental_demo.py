@@ -317,6 +317,14 @@ class DemoTests(unittest.TestCase):
         self.assertEqual(Decimal(r['experimental_virtual_equity']),Decimal('49.9'))
         self.assertEqual(Decimal(r['maximum_drawdown']),Decimal('.1'))
 
+    def test_larger_demo_balance_cannot_supply_margin_outside_usd50_allocation(self):
+        self.sdk.account.balance=10000.;self.sdk.account.equity=10000.;self.sdk.account.margin_free=10000.
+        self.sdk.margin=50.01
+        self.blocked('INSUFFICIENT_MARGIN',lambda:self.a.prepare(self.plan()))
+        self.assertEqual(self.sdk.sent,[])
+        self.sdk.margin=49.
+        self.a.prepare(self.plan())
+
     def test_unchanged_original_sr_reports_both_directions(self):
         # Digests measured from exact parent 224acdb using the original evaluator,
         # before extracting the shared predicates. No existing golden was changed.

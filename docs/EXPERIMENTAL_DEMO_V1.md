@@ -84,7 +84,8 @@ plus IAT realized net P&L, actual balance and actual equity. Broker
 order_calc_profit at SL includes configured worst entry deviation and the
 explicit operator-declared round-trip cost reserve per lot. Volume is floored to
 broker step; minimum lot exceeding budget is rejected. Margin comes from
-order_calc_margin plus order_check; absent/invalid calculations fail closed.
+order_calc_margin plus order_check and cannot exceed either actual free margin
+or the remaining USD50 allocation used by the risk calculation; absent/invalid calculations fail closed.
 There is no deposit/reset, martingale, grid, averaging or top-up of partial fills.
 
 The reserve is an **explicit experiment assumption**, not verified historical

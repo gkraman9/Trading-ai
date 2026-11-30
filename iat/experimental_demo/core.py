@@ -289,7 +289,7 @@ class DemoAdapter:
         volume = min(volume, (number(s.volume_max)/step).to_integral_value(rounding=ROUND_FLOOR)*step)
         need(volume >= minimum and volume > 0 and volume*per_lot <= budget, 'MINIMUM_LOT_EXCEEDS_RISK')
         margin = self.call('order_calc_margin', side, 'XAUUSD', float(volume), float(price))
-        need(margin is not None and 0 <= number(margin) <= number(self.guard().margin_free), 'INSUFFICIENT_MARGIN')
+        need(margin is not None and 0 <= number(margin) <= min(number(self.guard().margin_free), budget/Decimal('.01')), 'INSUFFICIENT_MARGIN')
         key = digest([self.config.sha256, plan['setup_id'], plan['side']])
         request = dict(action=self.sdk.TRADE_ACTION_DEAL, symbol='XAUUSD', type=side, volume=float(volume),
                        price=float(price), sl=float(sl), tp=float(tp), deviation=self.config.max_deviation_points,
