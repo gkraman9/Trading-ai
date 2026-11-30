@@ -148,6 +148,17 @@ class JournalAuditTests(unittest.TestCase):
         self.assertEqual(r['sources']['research']['integrity']['status'],'NOT_ESTABLISHED')
         self.safe(r)
 
+    def test_rechecksummed_research_record_cannot_claim_execution_authorization(self):
+        p=self.inputs['research'];rows=[json.loads(line) for line in p.read_text().splitlines()]
+        rows[0]['report']['execution_allowed']=True
+        rows[0]['report']=seal(rows[0]['report'],'snapshot_id');rows[0]=seal(rows[0])
+        rows[1]['previous_entry_sha256']=rows[0]['sha256'];rows[1]=seal(rows[1])
+        p.write_text(''.join(json.dumps(v)+'\n' for v in rows))
+        r=self.run_audit()
+        self.assertIn('JOURNAL_SAFETY_CONFLICT',r['sources']['research']['reason_codes'])
+        self.assertEqual(r['sources']['research']['integrity']['status'],'NOT_ESTABLISHED')
+        self.safe(r)
+
     def test_record_payload_snapshot_and_raw_source_hash_corruption(self):
         p=self.inputs['research'];rows=[json.loads(line) for line in p.read_text().splitlines()]
         rows[0]['report']['quote']['bid']=99

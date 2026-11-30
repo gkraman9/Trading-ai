@@ -406,6 +406,7 @@ def audit_jsonl(path, role, stats, **limits):
                     report = value['report']
                     require(type(report) is dict and type(report.get('report_version')) is int and report['report_version'] == 1 and report.get('model_version') == 'IAT_LIVE_OBSERVER_V1', 'OBSERVATION_SCHEMA_INVALID')
                     require(valid_hash(report.get('snapshot_id')) and report['snapshot_id'] == digest({k:v for k,v in report.items() if k != 'snapshot_id'}), 'SNAPSHOT_CHECKSUM_MISMATCH')
+                    require(report.get('execution_allowed') is False and report.get('signal') == 'WAIT' and report.get('mode') == 'READ_ONLY_SHADOW' and report.get('exness') == 'BLOCKED' and report.get('qualification') == 'DATA_NOT_QUALIFIED', 'JOURNAL_SAFETY_CONFLICT')
                     stats.observation(report)
                 else:
                     require(value['execution_allowed'] is False and value['signal'] == 'WAIT', 'JOURNAL_SAFETY_CONFLICT')
