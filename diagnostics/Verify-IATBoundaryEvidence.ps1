@@ -4,13 +4,19 @@ param(
     [string]$M1Csv='E:\IAT2\Data\XAUUSD_M1_Exness_20261111_20261113.csv',
     [string]$M5Csv='E:\IAT2\Data\XAUUSD_M5_Exness_20261111_20261113.csv',
     [string]$OriginalReport='E:\IAT2\Data\b2_historical_boundaries_20261123.json',
-    [string]$CalendarPath=(Join-Path $PSScriptRoot '..\config\profiles\exness-xauusd-v2.candidate.json'),
-    [string]$OutputDirectory=(Join-Path 'E:\IAT2\Data' ('boundary-evidence-' + [Guid]::NewGuid().ToString('N'))),
+    [string]$CalendarPath,
+    [string]$OutputDirectory,
+    [string]$StartUtc,
+    [string]$EndUtc,
     [string]$PythonExe
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 try {
+    # Resolve script-relative defaults only after param initialization (PowerShell 5.1).
+    $scriptDirectory = Split-Path -Parent $PSCommandPath
+    if (-not $CalendarPath) { $CalendarPath = Join-Path $scriptDirectory '..\config\profiles\exness-xauusd-v2.candidate.json' }
+    if (-not $OutputDirectory) { $OutputDirectory = Join-Path 'E:\IAT2\Data' ('boundary-evidence-' + [Guid]::NewGuid().ToString('N')) }
     if (-not $PythonExe) {
         $PythonExe=(& py -3.11 -c 'import sys; print(sys.executable)' 2>$null | Out-String).Trim()
         if ($LASTEXITCODE -ne 0 -or -not $PythonExe) { throw 'Python 3.11 unavailable' }
@@ -24,9 +30,11 @@ try {
             Write-Output 'A required local input is unavailable; the evidence summary will remain BLOCKED.'
         }
     }
-    $arguments=@((Join-Path $PSScriptRoot 'verify_boundary_evidence.py'),
+    $arguments=@((Join-Path $scriptDirectory 'verify_boundary_evidence.py'),
         '--m1',$M1Csv,'--m5',$M5Csv,'--original-report',$OriginalReport,
         '--calendar',$CalendarPath,'--output-directory',$OutputDirectory)
+    if ($StartUtc) { $arguments += @('--start-utc',$StartUtc) }
+    if ($EndUtc) { $arguments += @('--end-utc',$EndUtc) }
     & $PythonExe @arguments
     $result=$LASTEXITCODE
     $summary=Join-Path $OutputDirectory 'evidence-summary.json'

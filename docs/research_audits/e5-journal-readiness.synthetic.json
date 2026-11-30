@@ -1,0 +1,373 @@
+{
+  "example_version": 1,
+  "provenance": "SYNTHETIC_FIXTURE_SOFTWARE_TEST_ONLY_NOT_OPERATOR_DATA",
+  "report": {
+    "blockers": [
+      "SOURCE_PROVENANCE_AND_USAGE_UNREVIEWED",
+      "NATIVE_M1_M5_LINEAGE_UNQUALIFIED",
+      "NATIVE_RECEIPT_HISTORY_OR_REVIEWED_AVAILABILITY_CONTRACT_UNAVAILABLE",
+      "BAR_FINALITY_AND_CORRECTIONS_UNREVIEWED",
+      "DATED_CALENDAR_AND_EXCEPTIONS_REQUIRED",
+      "DATED_SPECIFICATION_AND_COST_EVIDENCE_REQUIRED",
+      "INDEPENDENT_SOURCE_AND_ADAPTER_REVIEWS_REQUIRED",
+      "E5_ACTUAL_ADMISSION_AND_REPLAY_NOT_RUN",
+      "FROZEN_ANALYSIS_AGE_LIMITATION"
+    ],
+    "boundary_operation": "COMPLETED_RESEARCH",
+    "boundary_reproduction": {
+      "original_window": {
+        "end": "2026-11-12T23:10:00+00:00",
+        "start": "2026-11-12T21:50:00+00:00"
+      },
+      "reason_codes": [
+        "REPORTED_COUNTS_DIFFER"
+      ],
+      "report_sha256": "1c346c1a2ef91bf25e29ef684928f416dfc89225489df65f4bb2b18a8aa56056",
+      "source_qualification": "NOT_ESTABLISHED_BY_MECHANICAL_REPRODUCTION",
+      "status": "DIFFERENCES_FOUND",
+      "unchanged_inputs": {
+        "M1": true,
+        "M5": true,
+        "calendar": true,
+        "original_report": true
+      },
+      "window": {
+        "end": "2026-11-12T23:10:00+00:00",
+        "start": "2026-11-12T21:50:00+00:00"
+      },
+      "window_source": "ORIGINAL_REPORT"
+    },
+    "boundary_requested": true,
+    "e5_admission": "NOT_RUN",
+    "evidence_scope": "LOCAL_MECHANICAL_OBSERVATIONS_NOT_INDEPENDENT_SOURCE_QUALIFICATION",
+    "execution_allowed": false,
+    "exness": "BLOCKED",
+    "historical_comparisons": "NOT_RUN",
+    "historical_performance": "UNMEASURED",
+    "historical_validation": "PENDING",
+    "independent_review": "NOT_SUPPLIED",
+    "journal_audit_sha256": "d0b45fb4dc9fec829aed529842890d47f18eefe7e09313c26e651219e8bb92d6",
+    "journal_audit_status": "COMPLETE",
+    "kind": "E5_EVIDENCE_AUDIT_READINESS",
+    "mode": "READ_ONLY_SHADOW",
+    "qualification": "DATA_NOT_QUALIFIED",
+    "readiness_version": 1,
+    "recommended_next_action": "REVIEW_SOURCE_SPECIFIC_BLOCKERS",
+    "run_id": "4c8168688f204ba581a82ac85462e6b3eb930d19771d152ada9c3a66c7eb3040",
+    "safety": {
+      "execution_allowed": false,
+      "signal": "WAIT"
+    },
+    "sha256": "11b87e404668d5178861b2399eb835aa5ca97b8fe318b66f78cd0d5d09f3148e",
+    "signal": "WAIT",
+    "sources": {
+      "commentary": {
+        "complete_scan": true,
+        "file": {
+          "bytes": 478,
+          "sha256": "773dc843eca9ad81dc583ef5432e91ca68c69745c6fe5e8991cd3cd49cb6ee35"
+        },
+        "integrity": {
+          "checked_records": 1,
+          "contract": "PREVIOUS_ENTRY_SHA256_AND_RECORD_DIGEST",
+          "provider_authenticity": "NOT_ESTABLISHED",
+          "status": "VERIFIED_SCOPED_CHECKSUMS"
+        },
+        "reason_codes": [],
+        "statistics": {
+          "acquisition_delay_ms": {
+            "count": 0,
+            "max_ms": null,
+            "min_ms": null,
+            "sum_ms": 0
+          },
+          "counts": {
+            "commentary_not_native_market_events": 1,
+            "physical_records": 1,
+            "recognized_records": 1,
+            "valid_json_records": 1
+          },
+          "coverage": {
+            "commentary_recorded": {
+              "end_utc": "2026-11-30T06:46:35.458371+00:00",
+              "start_utc": "2026-11-30T06:46:35.458371+00:00"
+            }
+          },
+          "delay_semantics": "DERIVED_BATCH_ACQUISITION_MINUS_OCCURRENCE_NOT_INDIVIDUAL_NATIVE_RECEIPT_PROOF",
+          "finality": "UNESTABLISHED_DECLARATIONS_NOT_INDEPENDENT_EVIDENCE",
+          "frames": {
+            "M1": {},
+            "M5": {}
+          },
+          "gap_semantics": "NOMINAL_OBSERVATION_GAPS_NOT_VERIFIED_MISSING_TICKS_OR_SESSION_CLOSURES",
+          "issues": {},
+          "quote_field_coverage": {
+            "ask_field_present": 0,
+            "bid_field_present": 0,
+            "explicit_quote_availability_fields": 0,
+            "explicit_sequence_fields": 0,
+            "inspected_quote_representations": 0,
+            "quote_observations": 0,
+            "range_tick_records": 0,
+            "valid_bid_ask_pairs": 0
+          },
+          "quote_field_scope": "RECOGNIZED_INSPECTED_RECORDS_ONLY_NOT_UNPARSED_OR_UNAVAILABLE_RECORDS",
+          "source_lineage": "OBSERVED_JOURNAL_FIELDS_NOT_AUTHENTICATED_PROVIDER_LINEAGE",
+          "versions": {
+            "3": 1
+          }
+        },
+        "unchanged": true
+      },
+      "raw_candles": {
+        "complete_scan": true,
+        "file": {
+          "bytes": 901,
+          "sha256": "a766249a4a7aeaac634810075651a39adc0bb50bd087b600a5369b9272002da8"
+        },
+        "integrity": {
+          "checked_records": 1,
+          "contract": "RAW_SOURCE_CONTENT_HASH_V1",
+          "provider_authenticity": "NOT_ESTABLISHED",
+          "status": "VERIFIED_SCOPED_CHECKSUMS"
+        },
+        "reason_codes": [],
+        "statistics": {
+          "acquisition_delay_ms": {
+            "count": 0,
+            "max_ms": null,
+            "min_ms": null,
+            "sum_ms": 0
+          },
+          "counts": {
+            "physical_records": 1,
+            "recognized_records": 1,
+            "valid_json_records": 1
+          },
+          "coverage": {},
+          "delay_semantics": "DERIVED_BATCH_ACQUISITION_MINUS_OCCURRENCE_NOT_INDIVIDUAL_NATIVE_RECEIPT_PROOF",
+          "finality": "UNESTABLISHED_DECLARATIONS_NOT_INDEPENDENT_EVIDENCE",
+          "frames": {
+            "M1": {
+              "first_open_utc": "2026-11-24T07:15:00+00:00",
+              "last_open_utc": "2026-11-24T07:17:00+00:00",
+              "raw_observations": 3,
+              "unique_raw_openings": 3
+            },
+            "M5": {
+              "first_open_utc": "2026-11-24T07:15:00+00:00",
+              "last_open_utc": "2026-11-24T07:25:00+00:00",
+              "raw_observations": 3,
+              "unique_raw_openings": 3
+            }
+          },
+          "gap_semantics": "NOMINAL_OBSERVATION_GAPS_NOT_VERIFIED_MISSING_TICKS_OR_SESSION_CLOSURES",
+          "issues": {},
+          "quote_field_coverage": {
+            "ask_field_present": 0,
+            "bid_field_present": 0,
+            "explicit_quote_availability_fields": 0,
+            "explicit_sequence_fields": 0,
+            "inspected_quote_representations": 0,
+            "quote_observations": 0,
+            "range_tick_records": 0,
+            "valid_bid_ask_pairs": 0
+          },
+          "quote_field_scope": "RECOGNIZED_INSPECTED_RECORDS_ONLY_NOT_UNPARSED_OR_UNAVAILABLE_RECORDS",
+          "source_lineage": "OBSERVED_JOURNAL_FIELDS_NOT_AUTHENTICATED_PROVIDER_LINEAGE",
+          "versions": {
+            "1": 1
+          }
+        },
+        "unchanged": true
+      },
+      "research": {
+        "complete_scan": true,
+        "file": {
+          "bytes": 6332,
+          "sha256": "936a767f6d024404dea6d9275484cbf2c21c24c63995def4b71e4d23d509b111"
+        },
+        "integrity": {
+          "checked_records": 2,
+          "contract": "PREVIOUS_ENTRY_SHA256_AND_RECORD_DIGEST",
+          "provider_authenticity": "NOT_ESTABLISHED",
+          "status": "VERIFIED_SCOPED_CHECKSUMS"
+        },
+        "reason_codes": [],
+        "statistics": {
+          "acquisition_delay_ms": {
+            "count": 2,
+            "max_ms": 500.0,
+            "min_ms": 500.0,
+            "sum_ms": 1000.0
+          },
+          "counts": {
+            "CLOCK_MOVED_BACKWARD": 0,
+            "CLOSED_CANDLE_REVISION_DETECTED": 0,
+            "CURRENT_QUOTE_OR_RECORDER_STALE": 0,
+            "PROVIDER_DISCONNECTED": 0,
+            "QUOTE_FUTURE": 0,
+            "QUOTE_STALE": 0,
+            "TERMINAL_DISCONNECTED": 0,
+            "ask_field_present": 2,
+            "bid_field_present": 2,
+            "connected_observations": 2,
+            "connection_metadata_unavailable": 2,
+            "declared_bid_basis": 2,
+            "declared_mt5_epoch_basis": 2,
+            "inspected_quote_representations": 2,
+            "physical_records": 2,
+            "quote_observations": 2,
+            "recognized_records": 2,
+            "valid_ask": 2,
+            "valid_bid": 2,
+            "valid_bid_ask_pairs": 2,
+            "valid_json_records": 2
+          },
+          "coverage": {
+            "acquisition": {
+              "end_utc": "2026-11-24T07:20:12+00:00",
+              "start_utc": "2026-11-24T07:20:02+00:00"
+            },
+            "quote_occurrence": {
+              "end_utc": "2026-11-24T07:20:11.500000+00:00",
+              "start_utc": "2026-11-24T07:20:01.500000+00:00"
+            }
+          },
+          "delay_semantics": "DERIVED_BATCH_ACQUISITION_MINUS_OCCURRENCE_NOT_INDIVIDUAL_NATIVE_RECEIPT_PROOF",
+          "finality": "UNESTABLISHED_DECLARATIONS_NOT_INDEPENDENT_EVIDENCE",
+          "frames": {
+            "M1": {},
+            "M5": {}
+          },
+          "gap_semantics": "NOMINAL_OBSERVATION_GAPS_NOT_VERIFIED_MISSING_TICKS_OR_SESSION_CLOSURES",
+          "issues": {},
+          "quote_field_coverage": {
+            "ask_field_present": 2,
+            "bid_field_present": 2,
+            "explicit_quote_availability_fields": 0,
+            "explicit_sequence_fields": 0,
+            "inspected_quote_representations": 2,
+            "quote_observations": 2,
+            "range_tick_records": 0,
+            "valid_bid_ask_pairs": 2
+          },
+          "quote_field_scope": "RECOGNIZED_INSPECTED_RECORDS_ONLY_NOT_UNPARSED_OR_UNAVAILABLE_RECORDS",
+          "source_lineage": "OBSERVED_JOURNAL_FIELDS_NOT_AUTHENTICATED_PROVIDER_LINEAGE",
+          "versions": {
+            "1": 2
+          }
+        },
+        "unchanged": true
+      },
+      "shadow_sqlite": {
+        "complete_scan": true,
+        "file": {
+          "bytes": 73728,
+          "sha256": "7eb919b8f1d56da9fb9bf23fe88ef03239a4f6a84c306dcb025bd71cccd932d1"
+        },
+        "integrity": {
+          "contract": "B2_V1_META_SOURCES_EVENTS_CHECKPOINT_PROJECTIONS",
+          "engine_reduction_replay": "NOT_RUN",
+          "provider_authenticity": "NOT_ESTABLISHED",
+          "snapshot_provenance": {
+            "authorization": "OPERATOR_ATTESTED_NOT_INDEPENDENTLY_REVIEWED",
+            "closed_consistent_sidecar_free_copy_attested": true,
+            "collector_engine_version": "live-shadow-1.0.2",
+            "copy_time_utc": null,
+            "historical_code_authentication": "NOT_ESTABLISHED_BY_VERSION_LABEL",
+            "original_source_hash": null,
+            "source_kind": "SYNTHETIC_FIXTURE",
+            "source_metadata_sha256": "0e5c4069177438a16b76d4713a7594bdcd66a9ff68a00cf1ea8d3884259c071f"
+          },
+          "status": "VERIFIED_SCOPED_CHECKSUMS"
+        },
+        "reason_codes": [],
+        "statistics": {
+          "acquisition_delay_ms": {
+            "count": 2,
+            "max_ms": 0.0,
+            "min_ms": 0.0,
+            "sum_ms": 0.0
+          },
+          "counts": {
+            "CLOCK_MOVED_BACKWARD": 0,
+            "CLOSED_CANDLE_REVISION_DETECTED": 0,
+            "CURRENT_QUOTE_OR_RECORDER_STALE": 0,
+            "PROVIDER_DISCONNECTED": 0,
+            "QUOTE_FUTURE": 0,
+            "QUOTE_STALE": 0,
+            "TERMINAL_DISCONNECTED": 0,
+            "ask_field_present": 4,
+            "bid_field_present": 4,
+            "connection_metadata_unavailable": 2,
+            "declared_bid_ask_basis": 4,
+            "declared_mt5_epoch_basis": 4,
+            "inspected_quote_representations": 4,
+            "nonconnected_or_unknown_observations": 2,
+            "quote_observations": 2,
+            "range_tick_records": 2,
+            "repeated_quote_occurrences": 2,
+            "sqlite_artifacts": 1,
+            "sqlite_events": 2,
+            "sqlite_sources": 1,
+            "synthetic_source_declarations": 1,
+            "valid_ask": 4,
+            "valid_bid": 4,
+            "valid_bid_ask_pairs": 4
+          },
+          "coverage": {
+            "acquisition": {
+              "end_utc": "2026-11-12T12:00:11+00:00",
+              "start_utc": "2026-11-12T12:00:10+00:00"
+            },
+            "quote_occurrence": {
+              "end_utc": "2026-11-12T12:00:11+00:00",
+              "start_utc": "2026-11-12T12:00:10+00:00"
+            },
+            "tick_occurrence": {
+              "end_utc": "2026-11-12T12:00:11+00:00",
+              "start_utc": "2026-11-12T12:00:10+00:00"
+            }
+          },
+          "delay_semantics": "DERIVED_BATCH_ACQUISITION_MINUS_OCCURRENCE_NOT_INDIVIDUAL_NATIVE_RECEIPT_PROOF",
+          "finality": "UNESTABLISHED_DECLARATIONS_NOT_INDEPENDENT_EVIDENCE",
+          "frames": {
+            "M1": {
+              "first_open_utc": "2026-11-12T10:20:00+00:00",
+              "last_open_utc": "2026-11-12T11:59:00+00:00",
+              "normalized_observations": 100,
+              "unique_normalized_openings": 100
+            },
+            "M5": {
+              "first_open_utc": "2026-11-12T08:40:00+00:00",
+              "last_open_utc": "2026-11-12T11:55:00+00:00",
+              "normalized_observations": 40,
+              "unique_normalized_openings": 40
+            }
+          },
+          "gap_semantics": "NOMINAL_OBSERVATION_GAPS_NOT_VERIFIED_MISSING_TICKS_OR_SESSION_CLOSURES",
+          "issues": {},
+          "quote_field_coverage": {
+            "ask_field_present": 4,
+            "bid_field_present": 4,
+            "explicit_quote_availability_fields": 0,
+            "explicit_sequence_fields": 0,
+            "inspected_quote_representations": 4,
+            "quote_observations": 2,
+            "range_tick_records": 2,
+            "valid_bid_ask_pairs": 4
+          },
+          "quote_field_scope": "RECOGNIZED_INSPECTED_RECORDS_ONLY_NOT_UNPARSED_OR_UNAVAILABLE_RECORDS",
+          "source_lineage": "OBSERVED_JOURNAL_FIELDS_NOT_AUTHENTICATED_PROVIDER_LINEAGE",
+          "versions": {
+            "B2_SCHEMA_1_ENGINE_1.0.2": 1
+          }
+        },
+        "unchanged": true
+      }
+    },
+    "status": "BLOCKED"
+  },
+  "sha256": "1d17aabc25fe2c58e573a9d8e11fc895e49a228854e317a947ce26ad82208ad6"
+}

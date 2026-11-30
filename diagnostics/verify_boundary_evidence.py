@@ -5,15 +5,15 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from iat.boundary_reproduction import verify, START, END
+from iat.boundary_reproduction import verify
 
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     for name in ("m1", "m5", "original-report", "calendar", "output-directory"):
         p.add_argument("--" + name, required=True)
-    p.add_argument("--start-utc", default=START)
-    p.add_argument("--end-utc", default=END)
+    p.add_argument("--start-utc", help="Must match original report; omit both bounds to use its verified scope")
+    p.add_argument("--end-utc")
     a = p.parse_args(argv)
     try:
         r = verify(

@@ -55,6 +55,7 @@ on:
       - feat/iat-v3-protective-liquidation-v1
   pull_request:
     branches:
+      - research/iat-v3-e5-evidence-recovery
       - feat/iat-v3-e5-historical-paper-adapter
       - review/iat-v3-e47-paper-readiness
       - docs/iat-v3-multi-timeframe-architecture
@@ -199,6 +200,10 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_e47*.py' -v
       - name: E5 file-bound historical adapter and causal replay (synthetic tests only)
         run: python -m unittest discover -s tests -p 'test_e5*.py' -v
+      - name: Offline journal audit and exact-window boundary regressions (synthetic only)
+        run: |
+          python -m unittest discover -s tests -p test_e5_journal_audit.py -v
+          python -m unittest discover -s tests -p 'test_boundary*.py' -v
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
       - name: Windows historical evidence runner (synthetic files, no terminal)
@@ -218,7 +223,7 @@ jobs:
           $paths = Get-Content -LiteralPath (Join-Path $env:IAT_BOUNDARY_FIXTURE 'paths.json') -Raw | ConvertFrom-Json
           $out = Join-Path $env:IAT_BOUNDARY_FIXTURE 'private output with spaces'
           $python = (Get-Command python).Source
-          & powershell.exe -NoProfile -File diagnostics/Verify-IATBoundaryEvidence.ps1 -PythonExe $python -M1Csv ($paths[0]) -M5Csv ($paths[1]) -OriginalReport ($paths[2]) -CalendarPath ($paths[3]) -OutputDirectory $out
+          & powershell.exe -NoProfile -File diagnostics/Verify-IATBoundaryEvidence.ps1 -PythonExe $python -M1Csv ($paths[0]) -M5Csv ($paths[1]) -OriginalReport ($paths[2]) -OutputDirectory $out
           if ($LASTEXITCODE -ne 3) { throw 'Expected completed unqualified research' }
           $r = Get-Content -LiteralPath (Join-Path $out 'evidence-summary.json') -Raw | ConvertFrom-Json
           if ($r.status -ne 'DIFFERENCES_FOUND' -or $r.qualification -ne 'DATA_NOT_QUALIFIED' -or $r.execution_allowed -ne $false -or $r.diagnostic.exit_code -ne 3) { throw 'Unsafe research result' }
@@ -230,6 +235,43 @@ jobs:
           if ($LASTEXITCODE -ne 2) { throw 'Missing input must remain BLOCKED' }
           $blocked = Get-Content -LiteralPath (Join-Path $missingOut 'evidence-summary.json') -Raw | ConvertFrom-Json
           if ($blocked.status -ne 'BLOCKED' -or $blocked.comparison.status -ne 'NOT_RUN' -or $blocked.execution_allowed -ne $false) { throw 'Unsafe missing-input report' }
+          exit 0
+      - name: Windows PowerShell 5.1 consolidated E5 audit (offline synthetic snapshots)
+        if: runner.os == 'Windows' && startsWith(matrix.python-version, '3.11')
+        shell: pwsh
+        run: |
+          $env:IAT_E5_AUDIT_FIXTURE = Join-Path $env:RUNNER_TEMP ('iat E5 audit SYNTHETIC ' + [Guid]::NewGuid().ToString('N'))
+          @'
+          import json, os, pathlib, sys
+          sys.path.insert(0, 'tests')
+          from test_e5_journal_audit import fixture, sqlite_fixture
+          from test_boundary_reproduction import fixture as boundary, START, END
+          root = pathlib.Path(os.environ['IAT_E5_AUDIT_FIXTURE'])
+          root.mkdir()
+          files = {k:str(v) for k,v in fixture(root).items()}
+          files['shadow_sqlite'] = str(sqlite_fixture(root))
+          files['boundary'] = [str(p) for p in boundary(root / 'boundary inputs')]
+          files.update(start=START,end=END)
+          (root/'paths.json').write_text(json.dumps(files),encoding='utf-8')
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { throw 'E5 synthetic fixture creation failed' }
+          $files = Get-Content -LiteralPath (Join-Path $env:IAT_E5_AUDIT_FIXTURE 'paths.json') -Raw | ConvertFrom-Json
+          $python = (Get-Command python).Source
+          $script = Join-Path (Get-Location).Path 'diagnostics/Audit-IATE5Evidence.ps1'
+          $out = Join-Path $env:IAT_E5_AUDIT_FIXTURE 'redacted private output'
+          Push-Location $env:RUNNER_TEMP
+          try {
+            & powershell.exe -NoProfile -File $script -AuthorizedOfflineSnapshot -PythonExe $python -ResearchJournal $files.research -RawCandles $files.raw_candles -Commentary $files.commentary -ShadowSqlite $files.shadow_sqlite -M1Csv ($files.boundary[0]) -M5Csv ($files.boundary[1]) -OriginalReport ($files.boundary[2]) -StartUtc $files.start -EndUtc $files.end -OutputDirectory $out
+            if ($LASTEXITCODE -ne 3) { throw 'E5 audit must complete research only' }
+            $r = Get-Content -LiteralPath (Join-Path $out 'evidence-readiness.json') -Raw | ConvertFrom-Json
+            if ($r.status -ne 'BLOCKED' -or $r.execution_allowed -or $r.historical_performance -ne 'UNMEASURED' -or $r.e5_admission -ne 'NOT_RUN' -or $r.boundary_reproduction.window_source -ne 'EXPLICIT_MATCHED_ORIGINAL') { throw 'Unsafe E5 readiness output' }
+            foreach ($p in $r.sources.PSObject.Properties) {
+              if ($p.Value.unchanged -ne $true -or $p.Value.complete_scan -ne $true) { throw 'Source inspection incomplete or modified' }
+            }
+            $denied = Join-Path $env:IAT_E5_AUDIT_FIXTURE 'no authorization'
+            & powershell.exe -NoProfile -File $script -PythonExe $python -OutputDirectory $denied
+            if ($LASTEXITCODE -ne 2 -or (Test-Path -LiteralPath $denied)) { throw 'Snapshot attestation must be required' }
+          } finally { Pop-Location }
           exit 0
       - name: Windows runner fail-closed smoke test
         if: runner.os == 'Windows'
