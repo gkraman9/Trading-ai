@@ -56,13 +56,22 @@ class Runtime:
             # Entry pause never suspends position reconciliation.
             a.reconcile()
             strategy_error = None
+            submitted = False
+            decision_reasons = ['NO_ENTRY_ATTEMPT']
+            result['entry_attempt_outcome'] = 'NOT_ATTEMPTED'
             try:
                 market = self.strategy.update()
                 result['market'] = {k:v for k,v in market.items() if k != 'plan'}
                 plan = market.get('plan')
+                decision_reasons = market['reason_codes']
                 if plan:
                     result.update(entry_signal=plan['side'],sl=plan['sl'],tp=plan['tp'])
-                    if a.entries: a.submit(plan)
+                    if a.entries:
+                        submitted = a.submit(plan)
+                        result['entry_attempt_outcome'] = 'FILLED_VERIFIED' if submitted else 'REJECTED_OR_UNRESOLVED'
+                        decision_reasons = [a.reason]
+                    else:
+                        decision_reasons = ['NEW_ENTRIES_PAUSED_OR_EMERGENCY']
                 self.strategy.structural_exit()
             except Blocked as exc:
                 strategy_error=exc.code; a.plan=None
@@ -82,10 +91,11 @@ class Runtime:
                           drawdown_scope='SAMPLED_POSITION_LINKED_EQUITY_EXCLUDES_UNALLOCATED_CHARGES',
                           execution_latency_ms=a.latency_ms,broker_error=a.last_error,
                           new_entries_enabled=a.entries,emergency_latched=a.emergency,
-                          execution_armed=a.armed,status='MONITORING',reason_codes=[strategy_error] if strategy_error else [a.reason])
-            # BUY/SELL describes the unchanged strategy, never a formal API authorization.
-            result['signal']=result['entry_signal'] if not strategy_error and a.entries else 'WAIT'
-            result['execution_allowed']=bool(a.armed and a.entries and not strategy_error)
+                          execution_armed=a.armed,status='MONITORING',reason_codes=[strategy_error] if strategy_error else decision_reasons)
+            # Candidate direction is separate from this snapshot's action decision.
+            # A risk rejection or existing position never surfaces as permission.
+            result['signal']=result['entry_signal'] if submitted and not strategy_error else 'WAIT'
+            result['execution_allowed']=bool(submitted and not strategy_error)
             a.ledger.record('EQUITY_OBSERVATION',dict(equity=str(virtual),peak=str(self.peak),maximum_drawdown=str(self.drawdown)))
         except Blocked as exc:
             a.entries=False; a.last_error=exc.code

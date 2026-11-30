@@ -215,3 +215,9 @@ ledger write. A delayed/changed quote or aged analysis prevents sending and leav
 a conservative unresolved reservation; the system does not automatically retry it.
 The same last-moment quote check applies to closes. Transport latency and external
 terminal switching still cannot be made atomic with the broker by Python.
+
+Dashboard `entry_signal` is the original strategy candidate direction, while
+`signal`/`execution_allowed` describe this snapshot's verified submission decision.
+Risk rejection, paused entries, existing positions and unresolved submissions show
+WAIT/false even if the strategy candidate is BUY or SELL. `execution_armed` and
+`new_entries_enabled` separately display operator controls; neither bypasses gates.

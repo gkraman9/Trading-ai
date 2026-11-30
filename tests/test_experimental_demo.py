@@ -351,6 +351,15 @@ class DemoTests(unittest.TestCase):
             self.assertFalse(self.a.submit(self.plan()))
         self.assertEqual(self.sdk.sent,[]);self.assertFalse(self.a.entries)
 
+    def test_dashboard_risk_rejection_is_wait_not_execution_permission(self):
+        runtime=Runtime(self.a);p=self.plan();self.sdk.margin=100.
+        market=dict(signal='BUY',reason_codes=['INVENTED_QUALIFIED_CANDIDATE'],plan=p)
+        with patch.object(runtime.strategy,'update',return_value=market),patch.object(runtime.strategy,'structural_exit'):
+            r=runtime.tick()
+        self.assertEqual(r['entry_signal'],'BUY');self.assertEqual(r['signal'],'WAIT')
+        self.assertFalse(r['execution_allowed']);self.assertIn('INSUFFICIENT_MARGIN',r['reason_codes'])
+        self.assertEqual(r['entry_attempt_outcome'],'REJECTED_OR_UNRESOLVED');self.assertEqual(self.sdk.sent,[])
+
     def test_unchanged_original_sr_reports_both_directions(self):
         # Digests measured from exact parent 224acdb using the original evaluator,
         # before extracting the shared predicates. No existing golden was changed.
