@@ -152,12 +152,15 @@ jobs:
           '@ | python -
           if ($LASTEXITCODE -ne 0) { throw 'E5 synthetic fixture creation failed' }
           $files = Get-Content -LiteralPath (Join-Path $env:IAT_E5_AUDIT_FIXTURE 'paths.json') -Raw | ConvertFrom-Json
+          # pwsh may convert ISO JSON strings to DateTime; never pass culture-formatted dates.
+          $startUtc = if ($files.start -is [datetime]) { $files.start.ToUniversalTime().ToString('o', [Globalization.CultureInfo]::InvariantCulture) } elseif ($files.start -is [DateTimeOffset]) { $files.start.UtcDateTime.ToString('o', [Globalization.CultureInfo]::InvariantCulture) } else { [string]$files.start }
+          $endUtc = if ($files.end -is [datetime]) { $files.end.ToUniversalTime().ToString('o', [Globalization.CultureInfo]::InvariantCulture) } elseif ($files.end -is [DateTimeOffset]) { $files.end.UtcDateTime.ToString('o', [Globalization.CultureInfo]::InvariantCulture) } else { [string]$files.end }
           $python = (Get-Command python).Source
           $script = Join-Path (Get-Location).Path 'diagnostics/Audit-IATE5Evidence.ps1'
           $out = Join-Path $env:IAT_E5_AUDIT_FIXTURE 'redacted private output'
           Push-Location $env:RUNNER_TEMP
           try {
-            & powershell.exe -NoProfile -File $script -AuthorizedOfflineSnapshot -PythonExe $python -ResearchJournal $files.research -RawCandles $files.raw_candles -Commentary $files.commentary -ShadowSqlite $files.shadow_sqlite -M1Csv ($files.boundary[0]) -M5Csv ($files.boundary[1]) -OriginalReport ($files.boundary[2]) -StartUtc $files.start -EndUtc $files.end -OutputDirectory $out
+            & powershell.exe -NoProfile -File $script -AuthorizedOfflineSnapshot -PythonExe $python -ResearchJournal $files.research -RawCandles $files.raw_candles -Commentary $files.commentary -ShadowSqlite $files.shadow_sqlite -M1Csv ($files.boundary[0]) -M5Csv ($files.boundary[1]) -OriginalReport ($files.boundary[2]) -StartUtc $startUtc -EndUtc $endUtc -OutputDirectory $out
             if ($LASTEXITCODE -ne 3) { throw 'E5 audit must complete research only' }
             $r = Get-Content -LiteralPath (Join-Path $out 'evidence-readiness.json') -Raw | ConvertFrom-Json
             if ($r.status -ne 'BLOCKED' -or $r.execution_allowed -or $r.historical_performance -ne 'UNMEASURED' -or $r.e5_admission -ne 'NOT_RUN' -or $r.boundary_reproduction.window_source -ne 'EXPLICIT_MATCHED_ORIGINAL') { throw 'Unsafe E5 readiness output' }

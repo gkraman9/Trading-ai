@@ -40,6 +40,10 @@ match its normalized UTC scope; otherwise ORIGINAL_WINDOW_MISMATCH blocks before
 recomputation. One bound gives WINDOW_BOUNDS_MUST_BE_PAIRED; invalid original scope
 gives ORIGINAL_WINDOW_INVALID. No date extension, trimming or data rewrite is offered.
 Existing before/after hashes and all assurance conflicts remain intact.
+Locale-formatted date arguments are rejected with AUDIT_UTC_WINDOW_INVALID_OR_AMBIGUOUS;
+there is no culture-based fallback. The Windows CI harness explicitly serializes
+DateTime/DateTimeOffset objects read from JSON back to UTC ISO strings before passing
+them across PowerShell7/5.1. This fixes argument coercion, not evidence timestamps.
 
 ## Audit contracts and resource bounds
 

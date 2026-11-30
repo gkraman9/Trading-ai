@@ -551,7 +551,10 @@ def audit_sources(inputs, output_directory, *, authorized_offline_snapshot=False
             type(max_spool) is int and 65536 <= max_spool <= MAX_SPOOL and
             type(gap_seconds) is int and 1 <= gap_seconds <= 86400, 'AUDIT_LIMITS_INVALID')
     require((start is None) == (end is None), 'WINDOW_BOUNDS_MUST_BE_PAIRED')
-    window = (utc(start), utc(end)) if start is not None else None
+    try:
+        window = (utc(start), utc(end)) if start is not None else None
+    except (ValueError, TypeError, OverflowError):
+        raise AuditError('AUDIT_UTC_WINDOW_INVALID_OR_AMBIGUOUS') from None
     require(window is None or window[0] < window[1], 'WINDOW_INVALID')
     out = safe_path(output_directory)
     private_path(out)

@@ -310,6 +310,17 @@ class JournalAuditTests(unittest.TestCase):
         self.assertEqual(c['observed_connection_generation_changes'],1)
         self.safe(r)
 
+    def test_culture_formatted_utc_arguments_are_rejected_without_implicit_conversion(self):
+        out=self.root/'culture-window'
+        args=['--research',str(self.inputs['research']),'--authorized-offline-snapshot',
+              '--output-directory',str(out),'--start-utc','11/12/2026 21:50:00','--end-utc','11/12/2026 23:10:00']
+        messages=StringIO()
+        with redirect_stdout(messages):code=main(args)
+        self.assertEqual(code,2)
+        self.assertIn('AUDIT_UTC_WINDOW_INVALID_OR_AMBIGUOUS',messages.getvalue())
+        self.assertFalse(out.exists())
+        self.assertNotIn('11/12/2026',messages.getvalue())
+
     def test_existing_frozen_usd50_protocol_is_unchanged(self):
         self.assertEqual(protocol()['sha256'],'e31b4c038dccdee4426cbdef879ef0ea23f2a8afd57b8d4309042194da4c01c8')
         self.assertEqual(protocol()['policies']['starting_capital'],'50')
