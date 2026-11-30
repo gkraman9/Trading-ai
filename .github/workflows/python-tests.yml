@@ -132,6 +132,43 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Install dependencies
         run: python -m pip install -r requirements-dev.txt
+      - name: Windows PowerShell 5.1 consolidated E5 audit (offline synthetic snapshots)
+        if: runner.os == 'Windows' && startsWith(matrix.python-version, '3.11')
+        shell: pwsh
+        run: |
+          $env:IAT_E5_AUDIT_FIXTURE = Join-Path $env:RUNNER_TEMP ('iat E5 audit SYNTHETIC ' + [Guid]::NewGuid().ToString('N'))
+          @'
+          import json, os, pathlib, sys
+          sys.path.insert(0, 'tests')
+          from test_e5_journal_audit import fixture, sqlite_fixture
+          from test_boundary_reproduction import fixture as boundary, START, END
+          root = pathlib.Path(os.environ['IAT_E5_AUDIT_FIXTURE'])
+          root.mkdir()
+          files = {k:str(v) for k,v in fixture(root).items()}
+          files['shadow_sqlite'] = str(sqlite_fixture(root))
+          files['boundary'] = [str(p) for p in boundary(root / 'boundary inputs')]
+          files.update(start=START,end=END)
+          (root/'paths.json').write_text(json.dumps(files),encoding='utf-8')
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { throw 'E5 synthetic fixture creation failed' }
+          $files = Get-Content -LiteralPath (Join-Path $env:IAT_E5_AUDIT_FIXTURE 'paths.json') -Raw | ConvertFrom-Json
+          $python = (Get-Command python).Source
+          $script = Join-Path (Get-Location).Path 'diagnostics/Audit-IATE5Evidence.ps1'
+          $out = Join-Path $env:IAT_E5_AUDIT_FIXTURE 'redacted private output'
+          Push-Location $env:RUNNER_TEMP
+          try {
+            & powershell.exe -NoProfile -File $script -AuthorizedOfflineSnapshot -PythonExe $python -ResearchJournal $files.research -RawCandles $files.raw_candles -Commentary $files.commentary -ShadowSqlite $files.shadow_sqlite -M1Csv ($files.boundary[0]) -M5Csv ($files.boundary[1]) -OriginalReport ($files.boundary[2]) -StartUtc $files.start -EndUtc $files.end -OutputDirectory $out
+            if ($LASTEXITCODE -ne 3) { throw 'E5 audit must complete research only' }
+            $r = Get-Content -LiteralPath (Join-Path $out 'evidence-readiness.json') -Raw | ConvertFrom-Json
+            if ($r.status -ne 'BLOCKED' -or $r.execution_allowed -or $r.historical_performance -ne 'UNMEASURED' -or $r.e5_admission -ne 'NOT_RUN' -or $r.boundary_reproduction.window_source -ne 'EXPLICIT_MATCHED_ORIGINAL') { throw 'Unsafe E5 readiness output' }
+            foreach ($p in $r.sources.PSObject.Properties) {
+              if ($p.Value.unchanged -ne $true -or $p.Value.complete_scan -ne $true) { throw 'Source inspection incomplete or modified' }
+            }
+            $denied = Join-Path $env:IAT_E5_AUDIT_FIXTURE 'no authorization'
+            & powershell.exe -NoProfile -File $script -PythonExe $python -OutputDirectory $denied
+            if ($LASTEXITCODE -ne 2 -or (Test-Path -LiteralPath $denied)) { throw 'Snapshot attestation must be required' }
+          } finally { Pop-Location }
+          exit 0
       - name: Check committed provenance metadata bytes
         run: python diagnostics/check_provenance_metadata.py
       - name: Provenance focused tests including stale CRLF checkout regression
@@ -235,43 +272,6 @@ jobs:
           if ($LASTEXITCODE -ne 2) { throw 'Missing input must remain BLOCKED' }
           $blocked = Get-Content -LiteralPath (Join-Path $missingOut 'evidence-summary.json') -Raw | ConvertFrom-Json
           if ($blocked.status -ne 'BLOCKED' -or $blocked.comparison.status -ne 'NOT_RUN' -or $blocked.execution_allowed -ne $false) { throw 'Unsafe missing-input report' }
-          exit 0
-      - name: Windows PowerShell 5.1 consolidated E5 audit (offline synthetic snapshots)
-        if: runner.os == 'Windows' && startsWith(matrix.python-version, '3.11')
-        shell: pwsh
-        run: |
-          $env:IAT_E5_AUDIT_FIXTURE = Join-Path $env:RUNNER_TEMP ('iat E5 audit SYNTHETIC ' + [Guid]::NewGuid().ToString('N'))
-          @'
-          import json, os, pathlib, sys
-          sys.path.insert(0, 'tests')
-          from test_e5_journal_audit import fixture, sqlite_fixture
-          from test_boundary_reproduction import fixture as boundary, START, END
-          root = pathlib.Path(os.environ['IAT_E5_AUDIT_FIXTURE'])
-          root.mkdir()
-          files = {k:str(v) for k,v in fixture(root).items()}
-          files['shadow_sqlite'] = str(sqlite_fixture(root))
-          files['boundary'] = [str(p) for p in boundary(root / 'boundary inputs')]
-          files.update(start=START,end=END)
-          (root/'paths.json').write_text(json.dumps(files),encoding='utf-8')
-          '@ | python -
-          if ($LASTEXITCODE -ne 0) { throw 'E5 synthetic fixture creation failed' }
-          $files = Get-Content -LiteralPath (Join-Path $env:IAT_E5_AUDIT_FIXTURE 'paths.json') -Raw | ConvertFrom-Json
-          $python = (Get-Command python).Source
-          $script = Join-Path (Get-Location).Path 'diagnostics/Audit-IATE5Evidence.ps1'
-          $out = Join-Path $env:IAT_E5_AUDIT_FIXTURE 'redacted private output'
-          Push-Location $env:RUNNER_TEMP
-          try {
-            & powershell.exe -NoProfile -File $script -AuthorizedOfflineSnapshot -PythonExe $python -ResearchJournal $files.research -RawCandles $files.raw_candles -Commentary $files.commentary -ShadowSqlite $files.shadow_sqlite -M1Csv ($files.boundary[0]) -M5Csv ($files.boundary[1]) -OriginalReport ($files.boundary[2]) -StartUtc $files.start -EndUtc $files.end -OutputDirectory $out
-            if ($LASTEXITCODE -ne 3) { throw 'E5 audit must complete research only' }
-            $r = Get-Content -LiteralPath (Join-Path $out 'evidence-readiness.json') -Raw | ConvertFrom-Json
-            if ($r.status -ne 'BLOCKED' -or $r.execution_allowed -or $r.historical_performance -ne 'UNMEASURED' -or $r.e5_admission -ne 'NOT_RUN' -or $r.boundary_reproduction.window_source -ne 'EXPLICIT_MATCHED_ORIGINAL') { throw 'Unsafe E5 readiness output' }
-            foreach ($p in $r.sources.PSObject.Properties) {
-              if ($p.Value.unchanged -ne $true -or $p.Value.complete_scan -ne $true) { throw 'Source inspection incomplete or modified' }
-            }
-            $denied = Join-Path $env:IAT_E5_AUDIT_FIXTURE 'no authorization'
-            & powershell.exe -NoProfile -File $script -PythonExe $python -OutputDirectory $denied
-            if ($LASTEXITCODE -ne 2 -or (Test-Path -LiteralPath $denied)) { throw 'Snapshot attestation must be required' }
-          } finally { Pop-Location }
           exit 0
       - name: Windows runner fail-closed smoke test
         if: runner.os == 'Windows'

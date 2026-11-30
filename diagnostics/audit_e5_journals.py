@@ -2,6 +2,7 @@
 import argparse
 from pathlib import Path
 import sys
+import traceback
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from iat.journal_audit import audit_sources, publish_readiness, MAX_LINE, AuditError
 from iat.boundary_reproduction import verify
@@ -25,7 +26,11 @@ def main(argv=None):
     except AuditError as error:
         print('BLOCKED: '+str(error)+'; use a NEW private output directory and the documented snapshot/window requirements.')
         return 2
-    except Exception:
+    except Exception as error:
+        allowed={OSError:'OS_ERROR',PermissionError:'PERMISSION_ERROR',FileNotFoundError:'FILE_UNAVAILABLE',ValueError:'VALUE_INVALID',TypeError:'TYPE_INVALID',UnicodeEncodeError:'TEXT_ENCODING_FAILED'}
+        kind=allowed.get(type(error),'UNEXPECTED_ERROR')
+        locations=[str(f.lineno) for f in traceback.extract_tb(error.__traceback__) if Path(f.filename).name in ('journal_audit.py','evidence.py')]
+        print('BLOCKED: AUDIT_OPERATION_FAILED '+kind+'; application lines='+','.join(locations))
         print('BLOCKED: use authorized closed local snapshots and a NEW private output directory outside Git. Existing sources are never modified. No completed audit is claimed.')
         return 2
     code = 3 if r['audit_status'] == 'COMPLETE' else 2
