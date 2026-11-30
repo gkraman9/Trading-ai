@@ -57,7 +57,7 @@ original rules. No indicators, voting, score/threshold changes or 50-second exit
 The nearest existing opposing-zone contact is TP; the existing frozen zone-loss
 boundary including break tolerance is SL. Prices are never fabricated or rounded
 into a different structural decision: a boundary off the broker tick grid is
-rejected. Structural zone loss/opposing M1 CHoCH uses eligible closed candles;
+rejected. Structural zone loss, opposing M1 CHoCH and original WICK_CONTACT target observations use eligible closed M1 candles strictly after qualification;
 server SL/TP remains independent. The existing 30-second analysis-age bound is
 retained; stale analysis does not become a timer exit.
 
@@ -193,3 +193,10 @@ The launcher resolves the existing Python3.11 executable before invoking the CLI
 `-PythonExe` optionally pins an existing Python3.11 environment. CI passes the
 setup-python executable explicitly and treats expected blocked exit2 as a tested
 assertion, then exits its smoke step successfully. No package is installed by the launcher.
+
+Later closed-M1 target contact preserves the E2 WICK_CONTACT rule (including
+Bid-chart references for shorts). A resulting close uses the then-fresh native
+side quote, never the historical candle price. The original confirmation candle
+cannot trigger a pre-entry exit. Concurrent structural observations are recorded
+together without claiming intrabar event order. Broker-side TP is additionally
+explicit as an experimental order protection, not an inferred OHLC fill.

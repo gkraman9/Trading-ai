@@ -98,6 +98,9 @@ class LiveStrategy:
         """
         a = self.adapter; c = self.last_context
         if c is None: return
+        now = a.clock()
+        cutoff = datetime.fromisoformat(c.analysis_at)
+        need(0 <= (now-cutoff).total_seconds() <= 30, 'STRUCTURAL_ANALYSIS_STALE')
         for row in a.ledger.rows():
             if row['state'] != 'OPEN': continue
             # Frozen original plan is recovered from durable learning events.
@@ -106,11 +109,16 @@ class LiveStrategy:
             originals = [p for p in events if digest([a.config.sha256,p['setup_id'],p['side']]) == row['id']]
             need(len(originals) == 1, 'ORIGINAL_ENTRY_REASONING_UNAVAILABLE')
             p = originals[0]; bullish = p['side'] == 'BUY'
-            close = number(c.observed_facts['M1']['latest_close']) if 'latest_close' in c.observed_facts['M1'] else None
-            if close is None:
-                bars = [s for s in c.interpretations['source_registry'].values() if s['kind']=='CANDLE' and s['timeframe']=='M1']
-                close = number(max(bars,key=lambda s:s['available_at'])['ohlc']['close'])
+            if cutoff <= datetime.fromisoformat(p['at']): continue
+            bars = [s for s in c.interpretations['source_registry'].values() if s['kind']=='CANDLE' and s['timeframe']=='M1']
+            bar = max(bars,key=lambda s:s['available_at'])
+            need(datetime.fromisoformat(bar['available_at']) == cutoff, 'CURRENT_CLOSED_M1_REQUIRED')
+            close = number(bar['ohlc']['close'])
             lost = close < number(p['sl']) if bullish else close > number(p['sl'])
             opposing = _opposition(c,'BULLISH' if bullish else 'BEARISH')
-            if lost or opposing:
-                a.close_position('FROZEN_ZONE_LOST' if lost else 'FRESH_OPPOSING_M1_CHOCH')
+            target = p.get('target')
+            contact = target is not None and (number(bar['ohlc']['high']) >= number(target['lower']) if bullish else number(bar['ohlc']['low']) <= number(target['upper']))
+            reasons = (["FROZEN_ZONE_LOST"] if lost else []) + (["FRESH_OPPOSING_M1_CHOCH"] if opposing else []) + (["FROZEN_STRUCTURAL_TARGET_CONTACT"] if contact else [])
+            if reasons:
+                # Simultaneous OHLC observations do not establish intrabar event order.
+                a.close_position('+'.join(sorted(reasons)))

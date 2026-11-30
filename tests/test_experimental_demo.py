@@ -280,6 +280,28 @@ class DemoTests(unittest.TestCase):
         self.sdk.copy_rates_from_pos=lambda *args:data
         self.blocked('BAR_UNCLOSED',LiveStrategy(self.a).update)
 
+    def test_structural_target_contact_closes_at_fresh_quote_without_timer(self):
+        from iat.experimental_demo.strategy import LiveStrategy
+        p=self.plan();p['target']={'lower':100.2,'upper':100.3}
+        self.assertTrue(self.a.submit(p))
+        later=NOW+timedelta(minutes=1)
+        self.a.clock=lambda:later
+        self.sdk.tick.time=int(later.timestamp());self.sdk.tick.time_msc=int(later.timestamp()*1000)
+        strategy=LiveStrategy(self.a)
+        strategy.last_context=N(analysis_at=later.isoformat(),evidence=(),observed_facts={'M1':{'data_as_of':later.isoformat()}},
+            interpretations={'source_registry':{'INVENTED_CANDLE':dict(kind='CANDLE',timeframe='M1',available_at=later.isoformat(),ohlc=dict(close=100.1,high=100.21,low=100.))}})
+        strategy.structural_exit()
+        self.assertEqual(len(self.sdk.sent),2);self.assertEqual(self.sdk.sent[-1]['price'],100.)
+        self.assertEqual(self.ledger.rows()[0]['state'],'CLOSED')
+    def test_original_confirmation_candle_cannot_trigger_pre_entry_exit(self):
+        from iat.experimental_demo.strategy import LiveStrategy
+        p=self.plan();p['target']={'lower':100.2,'upper':100.3}
+        self.assertTrue(self.a.submit(p))
+        strategy=LiveStrategy(self.a)
+        strategy.last_context=N(analysis_at=NOW.isoformat())
+        strategy.structural_exit()
+        self.assertEqual(len(self.sdk.sent),1)
+
     def test_unchanged_original_sr_reports_both_directions(self):
         # Digests measured from exact parent 224acdb using the original evaluator,
         # before extracting the shared predicates. No existing golden was changed.
