@@ -1,0 +1,53 @@
+{
+  "context_version": 1,
+  "evidence_class": "OPERATOR_REPORTED_NOT_CLOUD_REPRODUCED_OR_INDEPENDENTLY_QUALIFIED",
+  "execution_allowed": false,
+  "exness": "BLOCKED",
+  "historical_boundary": {
+    "cloud_actual_file_hashes": null,
+    "cloud_reproduction": "NOT_RUN",
+    "operator_reported_failures": [
+      "POWERSHELL_DEFAULT_PATH_INITIALIZATION",
+      "DIFFERENT_REQUESTED_END_WINDOW"
+    ],
+    "original_report_and_csvs": "AVAILABLE_ON_OPERATOR_WINDOWS_MACHINE_NOT_SUPPLIED_IN_CLOUD",
+    "original_window": {
+      "end": "2026-11-13T22:00:00+00:00",
+      "start": "2026-11-11T00:00:00+00:00"
+    },
+    "reported_status": "LOCAL_MECHANICAL_MATCH"
+  },
+  "historical_comparisons": "NOT_RUN",
+  "historical_performance": "UNMEASURED",
+  "historical_validation": "PENDING",
+  "journal_findings": {
+    "complete_local_audit": "PENDING_OPERATOR_RUN",
+    "research_size": "APPROXIMATELY_1_73_GB_OPERATOR_REPORTED_NOT_MEASURED",
+    "sampled_quote": {
+      "ask_field_present": false,
+      "bid_field_present": true,
+      "generalizes_to_entire_journal": false,
+      "native_sequence_field_present": false,
+      "observed_at_utc_semantics": "PRODUCER_MT5_EVENT_TIMESTAMP_NOT_LOCAL_ACQUISITION",
+      "records_sampled": 1
+    },
+    "sampled_raw": {
+      "explicit_per_bar_availability": "NOT_ESTABLISHED",
+      "finality": "NOT_ESTABLISHED",
+      "frame": "M1",
+      "top_level_keys": [
+        "log_version",
+        "raw",
+        "source_id"
+      ]
+    },
+    "sqlite_schema": "NOT_YET_INSPECTED_LOCALLY_IN_THIS_INVESTIGATION"
+  },
+  "kind": "REDACTED_OPERATOR_REPORTED_E5_EVIDENCE_CONTEXT",
+  "mode": "READ_ONLY_SHADOW",
+  "parent_commit": "5855656be0ff9e88cca4b89adb6f45fb3859b2ad",
+  "qualification": "DATA_NOT_QUALIFIED",
+  "recorded_date": "2026-11-30",
+  "sha256": "b62a2065f4003243e7dc604665e69450fd08d6c8657b09f8c65a9c0e26a0a9eb",
+  "signal": "WAIT"
+}

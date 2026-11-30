@@ -414,7 +414,7 @@ def boundaries(rows, calendar, diagnostic):
 
 
 def verify(
-    m1, m5, original_report, calendar_path, output_directory, *, start=START, end=END
+    m1, m5, original_report, calendar_path, output_directory, *, start=None, end=None
 ):
     """Consume only explicit files. No generation/fallback, MT5, network or approval."""
     out = safe_path(output_directory)
@@ -451,9 +451,6 @@ def verify(
     paths = {}
     before = {}
     try:
-        a, b = utc(start), utc(end)
-        need(a < b and (b - a).total_seconds() / 60 <= 20000, "WINDOW_INVALID")
-        result["window"] = dict(start=a.isoformat(), end=b.isoformat())
         for key, value in dict(
             M1=m1, M5=m5, original_report=original_report, calendar=calendar_path
         ).items():
@@ -508,8 +505,27 @@ def verify(
             "BLOCKED_CANDIDATE_REQUIRED",
         )
         original = read_report(paths["original_report"])
+        try:
+            original_a, original_b = utc(original["scope"]["start"]), utc(original["scope"]["end"])
+            need(original_a < original_b and (original_b-original_a).total_seconds()/60 <= 20000,
+                 "ORIGINAL_WINDOW_INVALID")
+        except (ValueError, KeyError, TypeError):
+            raise Failure("ORIGINAL_WINDOW_INVALID") from None
         old = projection(original)
         result["original_report_payload_sha256"] = original["sha256"]
+        original_a, original_b = utc(old["window"]["start"]), utc(old["window"]["end"])
+        need(original_a < original_b and (original_b-original_a).total_seconds() / 60 <= 20000,
+             "ORIGINAL_WINDOW_INVALID")
+        result["original_window"] = old["window"]
+        need((start is None) == (end is None), "WINDOW_BOUNDS_MUST_BE_PAIRED")
+        a, b = (original_a, original_b) if start is None else (utc(start), utc(end))
+        need(a < b and (b-a).total_seconds() / 60 <= 20000, "WINDOW_INVALID")
+        result["window"] = dict(start=a.isoformat(), end=b.isoformat())
+        result["window_source"] = "ORIGINAL_REPORT" if start is None else "EXPLICIT"
+        need(result["window"] == old["window"], "ORIGINAL_WINDOW_MISMATCH")
+        if start is not None:
+            result["window_source"] = "EXPLICIT_MATCHED_ORIGINAL"
+        start, end = a.isoformat(), b.isoformat()
         rows = {}
         for tf in ("M1", "M5"):
             rows[tf], result["scans"][tf] = scan(paths[tf], tf, a, b)
