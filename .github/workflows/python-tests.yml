@@ -55,6 +55,7 @@ on:
       - feat/iat-v3-protective-liquidation-v1
   pull_request:
     branches:
+      - feat/iat-v3-e5-journal-audit-readiness
       - research/iat-v3-e5-evidence-recovery
       - feat/iat-v3-e5-historical-paper-adapter
       - review/iat-v3-e47-paper-readiness
@@ -132,6 +133,24 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Install dependencies
         run: python -m pip install -r requirements-dev.txt
+      - name: Experimental DEMO adapter (invented SDK only; never connects or orders)
+        run: python -m unittest discover -s tests -p test_experimental_demo.py -v
+      - name: Experimental DEMO launcher ValidateOnly (PowerShell 5.1, no SDK)
+        if: runner.os == 'Windows' && startsWith(matrix.python-version, '3.11')
+        shell: pwsh
+        run: |
+          $script = Join-Path (Get-Location).Path 'diagnostics/Start-IATExperimentalDemo.ps1'
+          $python = (Get-Command python).Source
+          Push-Location $env:RUNNER_TEMP
+          try {
+            $out = & powershell.exe -NoProfile -File $script -ValidateOnly -PythonExe $python 2>&1 | Out-String
+            Write-Output $out
+            if ($LASTEXITCODE -ne 2 -or $out -notmatch 'OFFLINE_VALIDATE_ONLY' -or $out -notmatch 'DEMO_CONFIG_REQUIRED') { throw 'Offline default must block without config' }
+            $out = & powershell.exe -NoProfile -File $script -ValidateOnly -ActivateDemo -PythonExe $python 2>&1 | Out-String
+            Write-Output $out
+            if ($LASTEXITCODE -ne 2) { throw 'ValidateOnly must reject activation' }
+          } finally { Pop-Location }
+          exit 0
       - name: Windows PowerShell 5.1 consolidated E5 audit (offline synthetic snapshots)
         if: runner.os == 'Windows' && startsWith(matrix.python-version, '3.11')
         shell: pwsh
