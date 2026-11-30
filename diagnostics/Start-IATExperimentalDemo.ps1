@@ -10,6 +10,7 @@ param(
  [string]$StateDirectory,
  [string]$SessionConfig,
  [string]$TerminalPath,
+ [string]$PythonExe,
  [int]$Port=8770
 )
 Set-StrictMode -Version Latest
@@ -18,6 +19,12 @@ try {
  if ($ValidateOnly -and $ActivateDemo) { throw 'ValidateOnly cannot activate' }
  if (-not $ActivateDemo) { $ValidateOnly=$true }
  $scriptDirectory=Split-Path -Parent $PSCommandPath
+ if (-not $PythonExe) {
+  $PythonExe=(& py -3.11 -c 'import sys; print(sys.executable)' 2>$null | Out-String).Trim()
+  if ($LASTEXITCODE -ne 0 -or -not $PythonExe) { throw 'Existing Python required' }
+ }
+ $version=(& $PythonExe -c 'import sys; print(sys.version_info[0],sys.version_info[1])' 2>$null | Out-String).Trim()
+ if ($LASTEXITCODE -ne 0 -or $version -ne '3 11') { throw 'Python 3.11 required' }
  $argsList=@((Join-Path $scriptDirectory 'run_experimental_demo.py'),'--port',$Port)
  if ($ValidateOnly) { $argsList+='--validate-only' }
  if ($InspectDemo) { $argsList+='--inspect-demo' }
@@ -28,7 +35,7 @@ try {
  if ($StateDirectory) { $argsList+=@('--state-directory',$StateDirectory) }
  if ($SessionConfig) { $argsList+=@('--session-config',$SessionConfig) }
  if ($TerminalPath) { $argsList+=@('--terminal-path',$TerminalPath) }
- & py -3.11 @argsList
+ & $PythonExe @argsList
  exit $LASTEXITCODE
 } catch {
  Write-Output 'BLOCKED: use existing Python 3.11 and private local configuration; no permission changes or installs were attempted.'

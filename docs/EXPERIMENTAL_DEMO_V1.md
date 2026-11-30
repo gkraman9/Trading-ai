@@ -188,3 +188,8 @@ directions. New regressions freeze those original report SHA256 values:
 - bearish: `7d082ba153b27aab1e7096753974d6016734eb890b3b80b2ab319d96498a8bb5`
 
 The extraction moves predicates without changing public report validation.
+
+The launcher resolves the existing Python3.11 executable before invoking the CLI;
+`-PythonExe` optionally pins an existing Python3.11 environment. CI passes the
+setup-python executable explicitly and treats expected blocked exit2 as a tested
+assertion, then exits its smoke step successfully. No package is installed by the launcher.
