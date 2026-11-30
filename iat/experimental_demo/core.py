@@ -414,17 +414,24 @@ class DemoAdapter:
 
     def metrics(self):
         rows = self.ledger.rows()
-        totals = []; history_complete = True
+        totals = []; history_complete = True; open_cashflow = Decimal(0)
         for row in rows:
             if row['position_id'] is None: continue
             deals = self._deals(row)
             d = [d for d in deals if d.position_id == row['position_id']]
-            if not d: history_complete = False
+            entries = [x for x in d if x.entry == self.sdk.DEAL_ENTRY_IN and x.magic == self.config.magic and x.comment == row['request']['comment']]
+            exits = [x for x in d if x.entry in (self.sdk.DEAL_ENTRY_OUT,getattr(self.sdk,'DEAL_ENTRY_OUT_BY',3))]
+            complete = len(entries) == 1 and number(entries[0].volume) == number(row['request']['volume'])
+            if row['state'] == 'CLOSED':
+                complete = complete and sum((number(x.volume) for x in exits),Decimal(0)) == number(row['request']['volume'])
+            if not complete: history_complete = False
+            if row['state'] != 'CLOSED':
+                open_cashflow += sum((number(x.profit)+number(x.commission)+number(x.swap)+number(x.fee) for x in d),Decimal(0))
             if row['state'] == 'CLOSED':
                 totals.append(sum((number(x.profit)+number(x.commission)+number(x.swap)+number(x.fee) for x in d), Decimal(0)))
         if not history_complete:
             return dict(total_trades=None,win_rate=None,profit_factor=None,closed_pnl=None,
-                        maximum_closed_equity_drawdown=None,history_complete=False,
+                        maximum_closed_equity_drawdown=None,open_realized_cashflow=None,history_complete=False,
                         drawdown_scope='UNRESOLVED_BROKER_HISTORY')
         profit = sum((v for v in totals if v > 0), Decimal(0)); loss = -sum((v for v in totals if v < 0), Decimal(0))
         equity = peak = Decimal('50'); dd = Decimal(0)
@@ -433,4 +440,4 @@ class DemoAdapter:
         return dict(total_trades=len(totals), win_rate=None if not totals else sum(v>0 for v in totals)/len(totals),
                     profit_factor=None if not loss else str(profit/loss), closed_pnl=str(sum(totals,Decimal(0))),
                     maximum_closed_equity_drawdown=str(dd), drawdown_scope='CLOSED_DEAL_EQUITY_ONLY_NOT_INTRATRADE',
-                    history_complete=history_complete)
+                    open_realized_cashflow=str(open_cashflow),history_complete=history_complete)

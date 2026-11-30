@@ -76,10 +76,10 @@ class Runtime:
                 result.update(entry_price=str(number(p.price_open)),sl=str(number(p.sl)),tp=str(number(p.tp)),
                               trade_duration_seconds=max(0,now.timestamp()-p.time))
             metrics=a.metrics(); need(metrics['history_complete'], 'DEAL_HISTORY_UNAVAILABLE'); result.update(metrics)
-            virtual=Decimal('50')+number(metrics['closed_pnl'])+floating
+            virtual=Decimal('50')+number(metrics['closed_pnl'])+number(metrics['open_realized_cashflow'])+floating
             self.peak=max(self.peak,virtual);self.drawdown=max(self.drawdown,self.peak-virtual)
             result.update(experimental_virtual_equity=str(virtual),maximum_drawdown=str(self.drawdown),
-                          drawdown_scope='SAMPLED_IAT_ONLY_EQUITY_NOT_CONTINUOUS',
+                          drawdown_scope='SAMPLED_POSITION_LINKED_EQUITY_EXCLUDES_UNALLOCATED_CHARGES',
                           execution_latency_ms=a.latency_ms,broker_error=a.last_error,
                           new_entries_enabled=a.entries,emergency_latched=a.emergency,
                           execution_armed=a.armed,status='MONITORING',reason_codes=[strategy_error] if strategy_error else [a.reason])

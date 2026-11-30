@@ -302,6 +302,21 @@ class DemoTests(unittest.TestCase):
         strategy.structural_exit()
         self.assertEqual(len(self.sdk.sent),1)
 
+    def test_nonempty_truncated_history_cannot_understate_entry_costs(self):
+        self.assertTrue(self.a.submit(self.plan()));self.a.close_position('OPERATOR_CLOSE')
+        self.sdk.deals=[d for d in self.sdk.deals if d.entry==1]
+        metrics=self.a.metrics()
+        self.assertFalse(metrics['history_complete']);self.assertIsNone(metrics['closed_pnl'])
+    def test_open_charges_are_recorded_in_experimental_equity(self):
+        self.assertTrue(self.a.submit(self.plan()))
+        self.sdk.deals[0].commission=-.10
+        runtime=Runtime(self.a)
+        with patch.object(runtime.strategy,'update',side_effect=Blocked('EXPERIMENT_SESSION_ASSURANCE_UNAVAILABLE')):
+            r=runtime.tick()
+        self.assertEqual(r['open_realized_cashflow'],'-0.1')
+        self.assertEqual(Decimal(r['experimental_virtual_equity']),Decimal('49.9'))
+        self.assertEqual(Decimal(r['maximum_drawdown']),Decimal('.1'))
+
     def test_unchanged_original_sr_reports_both_directions(self):
         # Digests measured from exact parent 224acdb using the original evaluator,
         # before extracting the shared predicates. No existing golden was changed.

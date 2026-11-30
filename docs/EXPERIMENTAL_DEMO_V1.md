@@ -200,3 +200,10 @@ side quote, never the historical candle price. The original confirmation candle
 cannot trigger a pre-entry exit. Concurrent structural observations are recorded
 together without claiming intrabar event order. Broker-side TP is additionally
 explicit as an experimental order protection, not an inferred OHLC fill.
+
+Accounting completeness requires the original matching entry deal and full exit
+volume for every closed position, not merely nonempty history. Truncated history
+yields unresolved metrics. Recorded charges on open positions enter experimental
+equity immediately; unallocated broker charges are outside the position-linked
+metric scope and must not be presented as complete account attribution. Account-wide
+balance and equity remain separately reported directly from MT5.
