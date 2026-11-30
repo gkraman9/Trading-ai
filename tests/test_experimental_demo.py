@@ -324,6 +324,32 @@ class DemoTests(unittest.TestCase):
         self.assertEqual(self.sdk.sent,[])
         self.sdk.margin=49.
         self.a.prepare(self.plan())
+        original=self.ledger.reserve
+        def changed_margin(*args):
+            original(*args);self.sdk.margin=50.01
+        with patch.object(self.ledger,'reserve',side_effect=changed_margin):
+            self.assertFalse(self.a.submit(self.plan()))
+        self.assertEqual(self.sdk.sent,[])
+
+    def test_durable_intent_delay_cannot_send_a_stale_quote(self):
+        original=self.ledger.reserve
+        def delayed(*args):
+            original(*args)
+            self.a.clock=lambda:NOW+timedelta(seconds=3)
+        with patch.object(self.ledger,'reserve',side_effect=delayed):
+            self.assertFalse(self.a.submit(self.plan()))
+        self.assertEqual(self.sdk.sent,[]);self.assertFalse(self.a.entries)
+        self.assertEqual(self.ledger.rows()[0]['state'],'SUBMITTING')
+    def test_durable_intent_delay_cannot_send_stale_analysis_with_fresh_quote(self):
+        original=self.ledger.reserve
+        def delayed(*args):
+            original(*args)
+            later=NOW+timedelta(seconds=31)
+            self.a.clock=lambda:later
+            self.sdk.tick.time=int(later.timestamp());self.sdk.tick.time_msc=int(later.timestamp()*1000)
+        with patch.object(self.ledger,'reserve',side_effect=delayed):
+            self.assertFalse(self.a.submit(self.plan()))
+        self.assertEqual(self.sdk.sent,[]);self.assertFalse(self.a.entries)
 
     def test_unchanged_original_sr_reports_both_directions(self):
         # Digests measured from exact parent 224acdb using the original evaluator,

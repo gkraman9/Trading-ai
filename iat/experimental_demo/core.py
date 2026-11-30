@@ -184,6 +184,7 @@ class DemoAdapter:
         self.latency_ms = None
         self.last_error = None
         self.plan = None
+        self._analysis_at = None
 
     def guard(self, *, permissions=False):
         need(__import__('threading').get_ident() == self.owner, 'SDK_OWNER_MISMATCH')
@@ -202,6 +203,17 @@ class DemoAdapter:
 
     def call(self, name, *args, trading=False, **kwargs):
         self.guard(permissions=trading)
+        if name == 'order_send':
+            need(trading and args and type(args[0]) is dict, 'ORDER_SUBMISSION_CONTRACT_INVALID')
+            request = args[0]
+            # Intent writes may be slow. Recheck after all durable I/O, directly
+            # before the side effect; no journal write occurs between this and send.
+            q = self.quote()
+            expected = q.ask if request['type'] == self.sdk.ORDER_TYPE_BUY else q.bid
+            need(number(request['price']) == number(expected), 'PRICE_CHANGED_BEFORE_SUBMISSION')
+            if 'position' not in request:
+                need(self._analysis_at is not None and 0 <= (self.clock()-self._analysis_at).total_seconds() <= 30,
+                     'STRUCTURAL_ANALYSIS_STALE')
         result = getattr(self.sdk, name)(*args, **kwargs)
         self.guard()
         return result
@@ -263,6 +275,7 @@ class DemoAdapter:
         need(type(plan) is dict and plan.get('_producer') is self.plan and self.plan is not None, 'TRUSTED_STRATEGY_PLAN_REQUIRED')
         now = self.clock()
         need(0 <= (now-datetime.fromisoformat(plan['at'])).total_seconds() <= 30, 'STRUCTURAL_ANALYSIS_STALE')
+        self._analysis_at = datetime.fromisoformat(plan['at'])
         need(plan['side'] in ('BUY','SELL'), 'STRATEGY_DIRECTION_INVALID')
         positions, orders = self.inventory()
         need(not any(p.symbol == 'XAUUSD' for p in positions) and not any(o.symbol == 'XAUUSD' for o in orders), 'SYMBOL_POSITION_OR_ORDER_EXISTS')
@@ -310,6 +323,10 @@ class DemoAdapter:
             self.ledger.record('ENTRY_REASONING', clean)
             self.ledger.reserve(key, request, self.clock())
             try:
+                # Revalidate account, inventory, sizing/specifications and margin
+                # after the durable reservation, as in the original rehearsal flow.
+                final_key, final_request = self.prepare(plan)
+                need(final_key == key and final_request == request, 'MARKET_CHANGED_REQUALIFICATION_REQUIRED')
                 start = time.monotonic()
                 result = self.call('order_send', request, trading=True)
                 self.latency_ms = (time.monotonic()-start)*1000

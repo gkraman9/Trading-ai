@@ -208,3 +208,10 @@ yields unresolved metrics. Recorded charges on open positions enter experimental
 equity immediately; unallocated broker charges are outside the position-linked
 metric scope and must not be presented as complete account attribution. Account-wide
 balance and equity remain separately reported directly from MT5.
+
+Native side price, quote freshness and entry-analysis age are checked again after
+all durable intent writes, immediately before order_send. There is no intervening
+ledger write. A delayed/changed quote or aged analysis prevents sending and leaves
+a conservative unresolved reservation; the system does not automatically retry it.
+The same last-moment quote check applies to closes. Transport latency and external
+terminal switching still cannot be made atomic with the broker by Python.
