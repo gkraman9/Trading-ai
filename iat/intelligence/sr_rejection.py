@@ -129,6 +129,213 @@ def _touch(c, z):
     return c["ohlc"]["high"] >= z["lower"] and c["ohlc"]["low"] <= z["upper"]
 
 
+def _evaluate_rules(context, out, view, dataset):
+    """Shared pure SR predicates; caller owns source and session admission.
+
+    The public research evaluator still validates the full view before calling.
+    The isolated experiment validates live acquisition separately and never
+    exports this internal mapping as a qualified research report.
+    """
+    at = utc(context.analysis_at)
+    need(
+        context.data_quality["valid"]
+        and set(context.observed_facts) == {"M1", "M5"},
+        "ELIGIBLE_M1_M5_REQUIRED",
+    )
+    need(
+        utc(context.observed_facts["M1"]["data_as_of"]) == at,
+        "CURRENT_M1_CLOSE_REQUIRED",
+    )
+    config = ContextConfig.from_dict(context.configuration)
+    sources = context.interpretations["source_registry"]
+    bars = sorted(
+        (
+            (k, s)
+            for k, s in sources.items()
+            if s["kind"] == "CANDLE" and s["timeframe"] == "M1"
+        ),
+        key=lambda item: utc(item[1]["observed_at"]),
+    )
+    need(len(bars) >= 3, "PTC_HISTORY_REQUIRED")
+    # References carry existing canonical IDs; no price series is generated here.
+    evidence = {
+        k: dict(
+            kind=s["kind"],
+            timeframe=s["timeframe"],
+            observed_at=s["observed_at"],
+            available_at=s["available_at"],
+        )
+        for k, s in sources.items()
+    }
+    evidence.update(
+        {
+            e.id: dict(
+                kind="CONTEXT_" + e.category,
+                timeframe=e.timeframe,
+                observed_at=e.observed_at,
+                available_at=e.available_at,
+            )
+            for e in context.evidence
+        }
+    )
+    last_id, last = bars[-1]
+    out.update(
+        current_opposition={
+            d: _opposition(context, d) for d in ("BULLISH", "BEARISH")
+        },
+        status="EVALUATED",
+        current_bar=dict(
+            id=last_id,
+            opened_at=last["observed_at"],
+            closed_at=last["available_at"],
+            close=last["ohlc"]["close"],
+        ),
+        evidence=evidence,
+        restrictions=plain(view["restrictions"]),
+    )
+    out["bindings"].update(
+        view=view["sha256"],
+        context=view["bindings"]["context"],
+        configuration_hashes=dict(
+            context=context.configuration_sha256,
+            intelligence=context.intelligence_configuration_sha256,
+            break_tolerance=config.break_tolerance,
+        ),
+        dataset=dataset,
+    )
+    zones = _zones(context)
+    for z in zones:
+        direction = "BULLISH" if z["kind"] == "SUPPORT" else "BEARISH"
+        opposite = _opposition(context, direction)
+        for confirmation in (False, True):
+            p, t = (bars[-3], bars[-2]) if confirmation else (bars[-2], bars[-1])
+            c = bars[-1] if confirmation else None
+            if not _touch(t[1], z):
+                continue
+            conditions = dict(
+                zone_active=z["status"] in ("FRESH", "TESTED"),
+                zone_known=utc(z["confirmed_at"]) <= utc(t[1]["observed_at"]),
+                m5_compatible=context.context["m5_structure"]
+                in (direction, "RANGING"),
+                previous_not_touching=not _touch(p[1], z),
+                touch_close_inside=z["lower"]
+                <= t[1]["ohlc"]["close"]
+                <= z["upper"],
+                contiguous=utc(p[1]["available_at"]) == utc(t[1]["observed_at"])
+                and (
+                    c is None
+                    or utc(t[1]["available_at"]) == utc(c[1]["observed_at"])
+                ),
+                confirmation_body=c is not None
+                and (
+                    (c[1]["ohlc"]["close"] > c[1]["ohlc"]["open"])
+                    if direction == "BULLISH"
+                    else (c[1]["ohlc"]["close"] < c[1]["ohlc"]["open"])
+                ),
+                confirmation_break=c is not None
+                and (
+                    (c[1]["ohlc"]["close"] > z["upper"] + config.break_tolerance)
+                    if direction == "BULLISH"
+                    else (
+                        c[1]["ohlc"]["close"] < z["lower"] - config.break_tolerance
+                    )
+                ),
+                no_opposing_choch=not opposite,
+            )
+            codes = dict(
+                zone_active="UNSUPPORTED_ZONE_STATE",
+                zone_known="ZONE_NOT_KNOWN_AT_TOUCH",
+                m5_compatible="M5_STRUCTURE_INCOMPATIBLE",
+                previous_not_touching="P_ALREADY_TOUCHES_ZONE",
+                touch_close_inside="TOUCH_CLOSE_OUTSIDE_ZONE",
+                contiguous="PTC_NOT_CONTIGUOUS",
+                confirmation_body="M1_CONFIRMATION_NOT_DIRECTIONAL",
+                confirmation_break="CONFIRMATION_BOUNDARY_NOT_CLEARED",
+                no_opposing_choch="FRESH_OPPOSING_M1_CHOCH",
+            )
+            required = [
+                k
+                for k in conditions
+                if confirmation
+                or k
+                not in (
+                    "confirmation_body",
+                    "confirmation_break",
+                    "no_opposing_choch",
+                )
+            ]
+            reasons = sorted(codes[k] for k in required if not conditions[k])
+            base = all(
+                conditions[k]
+                for k in (
+                    "zone_active",
+                    "zone_known",
+                    "m5_compatible",
+                    "previous_not_touching",
+                    "touch_close_inside",
+                    "contiguous",
+                )
+            )
+            state = (
+                "INVALIDATED"
+                if confirmation and base and opposite
+                else (
+                    "ABSTAINED"
+                    if reasons
+                    else "QUALIFIED" if confirmation else "CANDIDATE"
+                )
+            )
+            # A candidate is not a trade and cannot qualify without a closed C.
+            opposing_zones = [
+                _frozen(other)
+                for other in zones
+                if other["kind"] != z["kind"]
+                and other["status"] in ("FRESH", "TESTED")
+                and utc(other["confirmed_at"]) <= at
+                and c is not None
+                and (
+                    (other["lower"] > c[1]["ohlc"]["close"])
+                    if direction == "BULLISH"
+                    else (other["upper"] < c[1]["ohlc"]["close"])
+                )
+            ]
+            out["evaluations"].append(
+                dict(
+                    setup_id=setup_id(context.symbol, direction, z["id"], t[0]),
+                    direction=direction,
+                    state=state,
+                    zone=_frozen(z),
+                    candles=dict(P=p[0], T=t[0], C=c[0] if c else None),
+                    conditions=conditions,
+                    reason_codes=reasons
+                    or [
+                        (
+                            "ALL_RESEARCH_RULES_MET"
+                            if confirmation
+                            else "CONFIRMATION_PENDING"
+                        )
+                    ],
+                    supporting_evidence=sorted(
+                        set([z["id"], p[0], t[0]] + ([c[0]] if c else []))
+                    ),
+                    contradictory_evidence=opposite,
+                    invalidation_conditions=[
+                        "LATER_ELIGIBLE_CLOSE_LOSES_FROZEN_ZONE",
+                        "FRESH_OPPOSING_M1_CHOCH",
+                    ],
+                    exit_hypothesis=dict(
+                        kind="PAPER_OBSERVATION_ONLY",
+                        opposing_zones=opposing_zones,
+                        expiry_eligible_closes=5,
+                        unresolved_if="SIMULTANEOUS_EVENTS_OR_OHLC_ORDER_UNKNOWN",
+                    ),
+                )
+            )
+    out["evaluations"].sort(key=lambda e: e["setup_id"])
+    out["reason_codes"] = ["NO_TOUCH_EPISODE"] if not out["evaluations"] else []
+    return out
+
+
 def _evaluate(view, context, *, view_inputs=None, dataset=None):
     out = empty_result()
     validated_view = False
@@ -145,202 +352,7 @@ def _evaluate(view, context, *, view_inputs=None, dataset=None):
         need(view["status"] != "BLOCKED", "MARKET_VIEW_BLOCKED")
         if context.provenance != "SYNTHETIC_RESEARCH":
             need(dataset is not None, "HISTORICAL_MANIFEST_REQUIRED")
-        need(
-            context.data_quality["valid"]
-            and set(context.observed_facts) == {"M1", "M5"},
-            "ELIGIBLE_M1_M5_REQUIRED",
-        )
-        need(
-            utc(context.observed_facts["M1"]["data_as_of"]) == at,
-            "CURRENT_M1_CLOSE_REQUIRED",
-        )
-        config = ContextConfig.from_dict(context.configuration)
-        sources = context.interpretations["source_registry"]
-        bars = sorted(
-            (
-                (k, s)
-                for k, s in sources.items()
-                if s["kind"] == "CANDLE" and s["timeframe"] == "M1"
-            ),
-            key=lambda item: utc(item[1]["observed_at"]),
-        )
-        need(len(bars) >= 3, "PTC_HISTORY_REQUIRED")
-        # References carry existing canonical IDs; no price series is generated here.
-        evidence = {
-            k: dict(
-                kind=s["kind"],
-                timeframe=s["timeframe"],
-                observed_at=s["observed_at"],
-                available_at=s["available_at"],
-            )
-            for k, s in sources.items()
-        }
-        evidence.update(
-            {
-                e.id: dict(
-                    kind="CONTEXT_" + e.category,
-                    timeframe=e.timeframe,
-                    observed_at=e.observed_at,
-                    available_at=e.available_at,
-                )
-                for e in context.evidence
-            }
-        )
-        last_id, last = bars[-1]
-        out.update(
-            current_opposition={
-                d: _opposition(context, d) for d in ("BULLISH", "BEARISH")
-            },
-            status="EVALUATED",
-            current_bar=dict(
-                id=last_id,
-                opened_at=last["observed_at"],
-                closed_at=last["available_at"],
-                close=last["ohlc"]["close"],
-            ),
-            evidence=evidence,
-            restrictions=plain(view["restrictions"]),
-        )
-        out["bindings"].update(
-            view=view["sha256"],
-            context=view["bindings"]["context"],
-            configuration_hashes=dict(
-                context=context.configuration_sha256,
-                intelligence=context.intelligence_configuration_sha256,
-                break_tolerance=config.break_tolerance,
-            ),
-            dataset=dataset,
-        )
-        zones = _zones(context)
-        for z in zones:
-            direction = "BULLISH" if z["kind"] == "SUPPORT" else "BEARISH"
-            opposite = _opposition(context, direction)
-            for confirmation in (False, True):
-                p, t = (bars[-3], bars[-2]) if confirmation else (bars[-2], bars[-1])
-                c = bars[-1] if confirmation else None
-                if not _touch(t[1], z):
-                    continue
-                conditions = dict(
-                    zone_active=z["status"] in ("FRESH", "TESTED"),
-                    zone_known=utc(z["confirmed_at"]) <= utc(t[1]["observed_at"]),
-                    m5_compatible=context.context["m5_structure"]
-                    in (direction, "RANGING"),
-                    previous_not_touching=not _touch(p[1], z),
-                    touch_close_inside=z["lower"]
-                    <= t[1]["ohlc"]["close"]
-                    <= z["upper"],
-                    contiguous=utc(p[1]["available_at"]) == utc(t[1]["observed_at"])
-                    and (
-                        c is None
-                        or utc(t[1]["available_at"]) == utc(c[1]["observed_at"])
-                    ),
-                    confirmation_body=c is not None
-                    and (
-                        (c[1]["ohlc"]["close"] > c[1]["ohlc"]["open"])
-                        if direction == "BULLISH"
-                        else (c[1]["ohlc"]["close"] < c[1]["ohlc"]["open"])
-                    ),
-                    confirmation_break=c is not None
-                    and (
-                        (c[1]["ohlc"]["close"] > z["upper"] + config.break_tolerance)
-                        if direction == "BULLISH"
-                        else (
-                            c[1]["ohlc"]["close"] < z["lower"] - config.break_tolerance
-                        )
-                    ),
-                    no_opposing_choch=not opposite,
-                )
-                codes = dict(
-                    zone_active="UNSUPPORTED_ZONE_STATE",
-                    zone_known="ZONE_NOT_KNOWN_AT_TOUCH",
-                    m5_compatible="M5_STRUCTURE_INCOMPATIBLE",
-                    previous_not_touching="P_ALREADY_TOUCHES_ZONE",
-                    touch_close_inside="TOUCH_CLOSE_OUTSIDE_ZONE",
-                    contiguous="PTC_NOT_CONTIGUOUS",
-                    confirmation_body="M1_CONFIRMATION_NOT_DIRECTIONAL",
-                    confirmation_break="CONFIRMATION_BOUNDARY_NOT_CLEARED",
-                    no_opposing_choch="FRESH_OPPOSING_M1_CHOCH",
-                )
-                required = [
-                    k
-                    for k in conditions
-                    if confirmation
-                    or k
-                    not in (
-                        "confirmation_body",
-                        "confirmation_break",
-                        "no_opposing_choch",
-                    )
-                ]
-                reasons = sorted(codes[k] for k in required if not conditions[k])
-                base = all(
-                    conditions[k]
-                    for k in (
-                        "zone_active",
-                        "zone_known",
-                        "m5_compatible",
-                        "previous_not_touching",
-                        "touch_close_inside",
-                        "contiguous",
-                    )
-                )
-                state = (
-                    "INVALIDATED"
-                    if confirmation and base and opposite
-                    else (
-                        "ABSTAINED"
-                        if reasons
-                        else "QUALIFIED" if confirmation else "CANDIDATE"
-                    )
-                )
-                # A candidate is not a trade and cannot qualify without a closed C.
-                opposing_zones = [
-                    _frozen(other)
-                    for other in zones
-                    if other["kind"] != z["kind"]
-                    and other["status"] in ("FRESH", "TESTED")
-                    and utc(other["confirmed_at"]) <= at
-                    and c is not None
-                    and (
-                        (other["lower"] > c[1]["ohlc"]["close"])
-                        if direction == "BULLISH"
-                        else (other["upper"] < c[1]["ohlc"]["close"])
-                    )
-                ]
-                out["evaluations"].append(
-                    dict(
-                        setup_id=setup_id(context.symbol, direction, z["id"], t[0]),
-                        direction=direction,
-                        state=state,
-                        zone=_frozen(z),
-                        candles=dict(P=p[0], T=t[0], C=c[0] if c else None),
-                        conditions=conditions,
-                        reason_codes=reasons
-                        or [
-                            (
-                                "ALL_RESEARCH_RULES_MET"
-                                if confirmation
-                                else "CONFIRMATION_PENDING"
-                            )
-                        ],
-                        supporting_evidence=sorted(
-                            set([z["id"], p[0], t[0]] + ([c[0]] if c else []))
-                        ),
-                        contradictory_evidence=opposite,
-                        invalidation_conditions=[
-                            "LATER_ELIGIBLE_CLOSE_LOSES_FROZEN_ZONE",
-                            "FRESH_OPPOSING_M1_CHOCH",
-                        ],
-                        exit_hypothesis=dict(
-                            kind="PAPER_OBSERVATION_ONLY",
-                            opposing_zones=opposing_zones,
-                            expiry_eligible_closes=5,
-                            unresolved_if="SIMULTANEOUS_EVENTS_OR_OHLC_ORDER_UNKNOWN",
-                        ),
-                    )
-                )
-        out["evaluations"].sort(key=lambda e: e["setup_id"])
-        out["reason_codes"] = ["NO_TOUCH_EPISODE"] if not out["evaluations"] else []
+        out = _evaluate_rules(context, out, view, dataset)
     except ERRORS as exc:
         # Caller input/metadata strings are never returned as error messages.
         out = empty_result()
